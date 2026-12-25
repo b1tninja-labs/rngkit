@@ -78,3 +78,22 @@ One read-only subagent read these; its report is not re-read by me. Pointers to 
 - 11.1 is a documentation checklist, not an algorithm.
 - Appendix B: pseudocode with example parameters only (B.1 SHA-1 Hash_DRBG: outlen 160, seedlen 440, 5000 bits per request, reseed_interval 100000). No numeric worked vectors in the parts sampled; B.1.1, B.1.3, B.2 and B.3.x bodies NOT READ line by line. Known-answer vectors must come from elsewhere (CAVP is not served by the tools), so `drbg.*` rows have no citable vector yet.
 - RFC 8681 3.5 and Appendix B: no Park-Miller constants or vectors (it uses TinyMT32 from RFC 8682; Park-Miller is defined in RFC 5170 5.7, NOT READ; TinyMT32 vectors NOT READ).
+
+## Read on 2026-12-25 (fifth pass: subagents, partly re-read)
+
+### Re-read by the recording session
+
+- `posix-2024§functions/drand48` EXAMPLES (informative) publishes five outputs and states each for `erand48`, `jrand48` and `nrand48`. All fifteen match the formula when computed. They do not cover `srand48`, `seed48` or `lcong48`. This supersedes the earlier "POSIX gives none".
+- `zim` C++ Docs `devdocs_en_cpp§numeric/random/mersenne_twister_engine` gives the MT19937 and MT19937-64 parameters, the transition and tempering steps and default seed 5489; its constructor page gives single-value seeding and the 10000th outputs 4123659995 and 9981545732273789042. Both outputs were reproduced from the parameters. This supersedes "ABSENT" for those two; `init_by_array` and other seeds stay absent. The text is CC BY-SA: implement from the description, copy no code.
+- `sdm§vol1.7.3.17.1`: `RDRAND` is reported by CPUID.01H:ECX[30]; CF=1 means valid data; retry a limited number of times on CF=0 (the example uses 10); the DRBG is designed for SP 800-90A; on a self-test failure it returns no data.
+- `CVE-2025-68313` (kernel CNA record): on Zen 5 the 16-bit and 32-bit `RDSEED` forms can return 0 at a non-random rate with CF=1. The record points to AMD-SB-7055 (not available) and is silent on the 64-bit form. CF=1 therefore does not prove a good value.
+
+### Reported by a subagent, not re-read
+
+- `sdm§vol1.7.3.17.2`, `sdm§vol2.RDRAND`, `.RDSEED`; `apm-3§vol3.RDRAND`, `.RDSEED`: `RDSEED` is CPUID.07H.00H:EBX[18]; same limited-retry advice; AMD states no count.
+- `arm:feat/FEAT_RNG`, `arm:reg/RNDR`, `arm:reg/RNDRRS`: from Armv8.4, `ID_AA64ISAR0_EL1.RNDR` bits [63:60]; the registers also exist under `FEAT_RNG_TRAP`. Failure indication is not readable (the Arm ARM is not imported).
+- `man:getrandom(2)` and `msdocs:nf-bcrypt-bcryptgenrandom`: up to 256 bytes return in full once initialised, larger requests may be short; any non-success `NTSTATUS` is failure and the length is a `ULONG`.
+- MSVCRT `rand`: no source. The POSIX sample `rand` is not identified as MSVCRT and must not stand in for it. `sdkheaders` was not searched: it needs the owner to accept Microsoft's terms.
+- glibc `TYPE_0` to `TYPE_4`: degrees, separations, seeding and outputs still absent.
+- SP 800-90A Tables 2 and 3, read from the cached PDF's glyph positions (pages 47 and 58), reported as: seedlen 440 (SHA-1, SHA-224, SHA-256 and the 512/t variants) and 888 (SHA-384, SHA-512); AES-128/192/256 seedlen 256/320/384; maximum bits per request 2^19 (CTR_DRBG with AES: min((2^ctr_len - 4) * blocklen, 2^19)); reseed interval 2^48 (3-key TDEA: 2^13 and 2^32). Check against the PDF before writing a constant.
+- DRBG vectors: the `cavp` collection holds only ECDSA and RSA sets. The ACVP-Server `hashDRBG-1.0`, `hmacDRBG-1.0` and `ctrDRBG-1.0` JSON sets would serve; they are not imported, and importing them is a change to `primarysource`.
