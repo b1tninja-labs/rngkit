@@ -5,7 +5,7 @@ tools return it; it does not mean the sections a row needs were read.
 
 | Document | State | Note |
 |---|---|---|
-| `cryptokit::random::Random` | read in this repository | the one trait; `fill` returns `Result<(), RandomError>`, a failing source must not fill the buffer; the crate draws no randomness itself |
+| `cryptokit::random::Random` | read in this repository | the one trait; `fill` returns `Result<(), RandomError>`, a failing source must not fill the buffer with a value it would give again; the crate draws no randomness itself |
 | POSIX 2024, XSH drand48 | readable; read in full for DESCRIPTION | `a = 5DEECE66D`, `c = B`, `m = 2^48`; `srand48` low 16 bits `330E`; `lrand48` is `X * 2^-17` floored; `mrand48`/`jrand48` `X * 2^-16` floored; `drand48` `X * 2^-48`. No test vectors in the text; `drand48` and `lrand48` are not required to be thread-safe |
 | NIST SP 800-90A Rev. 1 (`sp800-90ar1`) | readable; not read | DRBG mechanisms |
 | NIST SP 800-90B (`sp800-90b`) | readable; scope section seen in search | entropy sources and health tests |
@@ -62,7 +62,7 @@ One read-only subagent read these; its report is not re-read by me. Pointers to 
 
 - SP 800-90A Rev. 1 Tables 2 (10.1) and 3 (10.2.1) are STILL garbled in the extraction: seedlen, outlen, maximum request bits and reseed_interval are unreadable for every mechanism. Do not code constants from them; read the PDF. Table 3 fragments suggest blocklen 64 and 128 and df lengths of 2^35, but the superscripts are lost.
 - SP 800-90C 6.5 (RBG3(RS)), read in full: s is the highest strength of the DRBG; per s output bits take s+64 bits of fresh entropy and reseed first, then generate; additional input only on the first iteration (6.5.1.2). CTR_DRBG without a derivation function reseeds with keylen+outlen full-entropy bits through Get_entropy_bitstring(Method_1), so it needs external conditioning unless the source is full entropy. Hash, HMAC and CTR with df use Method A (request s+64) or Method B (64 extra bits as additional input). Requests are atomic and sequential; a direct DRBG request after RBG3(RS) needs a reseed with at least s+64 first (6.5.2). Entropy must come from independent validated sources (6.5.2 item 1), so a CPU-plus-OS mix qualifies only if validated. 6.4.2: the XOR input must come from validated physical sources, must not also seed the DRBG, and the DRBG must be reseeded after a bound (garbled in the text as '217 or more bits', presumably 2^17, verify). Not read: 6.3, 2.6 item 11, A.2 Table 4, B.5, B.6, 8.1, 3.2.2.2.
-- SP 800-90B 3.1.5.1.2 (vetted conditioner entropy: Output_Entropy, formula garbled), 3.1.5.2 (non-vetted: min(Output_Entropy, 0.999*nout, h'*nin); do not truncate after a non-vetted conditioner), 4.5 (developer tests: a value repeated more than 100/H times detected with at least 99%; P rising from 2^-H to 2^(-H/2) detected with at least 50% within 50 000 samples).
+- SP 800-90B 3.1.5.1.2 (vetted conditioner entropy: Output_Entropy, formula garbled), 3.1.5.2 (non-vetted: min(Output_Entropy, 0.999*nout, h'*nout); do not truncate after a non-vetted conditioner), 4.5 (developer tests: a value repeated more than 100/H times detected with at least 99%; P rising from 2^-H to 2^(-H/2) detected with at least 50% within 50 000 samples).
 - RFC 8937 sections 3-9: G'(n) = Expand(Extract(H(Sig(sk,tag1)), G(L)), tag2, n); Sig MUST be deterministic or use an independent reliable source; tag1 per device/protocol, tag2 a per-invocation nonce; it cannot protect against cloned CSPRNG state (VM snapshot, fork); needs a secret key, so it does not apply to a bare library. RFC 4086 5.3-5.6: mixing cannot stretch entropy; AES or SHA-family preferred mixers; 7.1.x and 7.2 not read.
 - Refinement to the 2026-12-19 note: the RBG3(RS) 's+64 bits per s generated' holds, except CTR_DRBG without df, which uses keylen+outlen full-entropy bits.
 
@@ -97,3 +97,14 @@ One read-only subagent read these; its report is not re-read by me. Pointers to 
 - glibc `TYPE_0` to `TYPE_4`: degrees, separations, seeding and outputs still absent.
 - SP 800-90A Tables 2 and 3, read from the cached PDF's glyph positions (pages 47 and 58), reported as: seedlen 440 (SHA-1, SHA-224, SHA-256 and the 512/t variants) and 888 (SHA-384, SHA-512); AES-128/192/256 seedlen 256/320/384; maximum bits per request 2^19 (CTR_DRBG with AES: min((2^ctr_len - 4) * blocklen, 2^19)); reseed interval 2^48 (3-key TDEA: 2^13 and 2^32). Check against the PDF before writing a constant.
 - DRBG vectors: the `cavp` collection holds only ECDSA and RSA sets. The ACVP-Server `hashDRBG-1.0`, `hmacDRBG-1.0` and `ctrDRBG-1.0` JSON sets would serve; they are not imported, and importing them is a change to `primarysource`.
+
+### Corrections from a second fact check, 2026-12-25 (subagent; only the `Random` contract re-read here)
+
+- Tables 2 and 3 of SP 800-90A were viewed as page images (PDF pages 47 and 58) and every value above matches.
+- The CPU instructions are no longer absent: the earlier "ABSENT" and "absent from every collection" notes for Intel SDM RDRAND/RDSEED are superseded.
+- 90B 4.3 item 6: health tests apply to noise-source samples before conditioning.
+- The 256-byte and short-read rule is `getrandom` only; the `BCryptGenRandom` page states no such rule.
+- Prediction resistance is declared at instantiate (9.1) and requested per generate call (9.3.3); it works by reseeding (8.8).
+- Nonce (8.6.7): at least strength/2 bits of entropy, or expected to repeat no more often than a strength/2-bit random string, and unique in the module.
+- RFC 4086 5 says mixing "may be advisable" even with a good hardware source; it is not a firm recommendation.
+- 10.2.1.5.2: non-null additional input goes through the derivation function and `CTR_DRBG_Update` before output is generated, then the final update.

@@ -6,8 +6,8 @@ this directory will run. The deliverable of this stage is the design and the obl
 ## Why
 
 `cryptokit` draws no randomness. Where a function needs random octets it takes them from the caller, through
-`cryptokit::random::Random`: one method, `fill(&mut self, &mut [u8]) -> Result<(), RandomError>`, which must not fill the buffer
-on failure (`cryptokit/docs/guide.md`, "Randomness"; `cryptokit/src/random.rs`). Every consumer in the workspace (`gsskit`'s
+`cryptokit::random::Random`: one method, `fill(&mut self, &mut [u8]) -> Result<(), RandomError>`, which on failure must not fill the buffer
+with a value it would give again (`cryptokit/docs/guide.md`, "Randomness"; `cryptokit/src/random.rs`). Every consumer in the workspace (`gsskit`'s
 Kerberos confounders, `smbkit` and `iscsikit` challenge nonces, CHAP, session ids) needs a source to hand it. Nothing in the workspace
 is that source yet. `rngkit` is that source, and the only place a generator is chosen.
 
@@ -37,8 +37,7 @@ A Rust workspace, sans-I/O where there is any I/O to avoid, like `rdpkit`, `dnsk
 ## Depends on
 
 `cryptokit` for the `Random` trait, and for the hash, HMAC and block-cipher primitives a DRBG is built from (it has `hash`,
-`cmac`, `ctr`, `aes`, `chacha`). Nothing else at run time. Consumers: `gsskit` (replaces the two fixed confounders in
-`KerberosConfig`), `smbkit`, `iscsikit`, `msrpckit`.
+`cmac`, `ctr`, `aes`, `chacha`). Nothing else at run time. Consumers: `gsskit` (its `seal` already takes `Random`), `smbkit`, `iscsikit`, `msrpckit`.
 
 ## What is deliberately not built
 
